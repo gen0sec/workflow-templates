@@ -43,9 +43,9 @@
       "store": "send",
       "parameters": {
         "to": "${variables.email_recipients}",
-        "subject": "Your daily security summary — ${inputs.event.date}",
+        "subject": "Your daily security summary",
         "template": "branded",
-        "title": "Daily security summary — ${inputs.event.date}",
+        "title": "Daily security summary",
         "html": "${state.render.result}"
       }
     }
