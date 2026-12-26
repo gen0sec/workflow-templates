@@ -1,7 +1,7 @@
 name: "Agent offline alert"
-description: "Records an alert in the Alerts dashboard and emails the alert recipient when a Synapse agent stops reporting. The recipient is the tenant variable `alert_email`, or the organization's owner when it is not set. Triggered by the platform's monitor.alert.agent_offline Kafka topic; pairs with the global renotify-sweeper for reminder cadence. Migrated from the workflow-service built-in registry — install per-tenant to keep getting agent-offline alerts after the binary stops shipping the in-Go-code copy."
+description: "Records an alert in the Alerts dashboard and emails the alert recipient when a Synapse agent stops reporting. The recipient is the tenant variable `alert_email`, or the organization's owner when it is not set. Triggered by the platform's monitor.alert.agent_offline Kafka topic; pairs with the global renotify-sweeper for reminder cadence. Install `agent-online` too, so the alert closes and its reminders stop when the agent is back. Migrated from the workflow-service built-in registry — install per-tenant to keep getting agent-offline alerts after the binary stops shipping the in-Go-code copy."
 category: notify
-version: "1.1.0"
+version: "1.2.0"
 screenshot: null
 author:
   kind: gen0sec

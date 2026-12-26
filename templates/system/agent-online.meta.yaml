@@ -1,0 +1,14 @@
+name: "Agent back online"
+description: "Emails the alert recipient when a Synapse agent reports again after an offline alert. It waits five minutes first, so an agent that keeps dropping out does not cause an email each time. It then closes the alert and ends the waiting offline alert. The email is sent only when the offline alert had been delivered. The recipient is the tenant variable `alert_email`, or the organization's owner when it is not set. Triggered by the platform's monitor.alert.agent_online Kafka topic; install it together with the agent offline alert, version 1.2.0 or later."
+category: notify
+version: "1.0.0"
+screenshot: null
+author:
+  kind: gen0sec
+  name: "Gen0Sec"
+tags:
+  - synapse
+  - alert
+  - email
+  - monitoring
+  - kafka

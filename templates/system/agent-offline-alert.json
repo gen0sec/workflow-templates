@@ -1,6 +1,6 @@
 {
   "name": "agent-offline-alert",
-  "description": "Records a monitoring.alert_state row (via alert.dedupe) and emails the alert_email variable's address, or the organization's owner when it is not set, when a Synapse agent goes offline. Triggered by Kafka topic monitor.alert.agent_offline emitted by the platform-DB trigger notify_agent_offline. The approval.gate suspend lasts up to 4 hours; the renotify-sweeper handles reminders while the run is suspended. Duplicate events within the dedupe renotify window (30 min) are suppressed so a second notify chain never starts.",
+  "description": "Records a monitoring.alert_state row (via alert.dedupe) and emails the alert_email variable's address, or the organization's owner when it is not set, when a Synapse agent goes offline. Triggered by Kafka topic monitor.alert.agent_offline emitted by the platform-DB trigger notify_agent_offline. The approval.gate suspend lasts up to 4 hours; the renotify-sweeper handles reminders while the run is suspended. The gate ends with the decision recovered when the agent comes back online, if the agent-online template is installed too. Duplicate events within the dedupe renotify window (30 min) are suppressed so a second notify chain never starts.",
   "trigger": {
     "type": "event",
     "topic": "monitor.alert.agent_offline",
@@ -38,7 +38,8 @@
           "hostname": "${inputs.event.hostname}",
           "last_seen": "${inputs.event.last_seen}"
         },
-        "renotify_secs": 1800
+        "renotify_secs": 1800,
+        "episode": "${inputs.event.last_seen}"
       },
       "next": [
         {
@@ -70,16 +71,21 @@
             "label": "Acknowledge",
             "decision": "ack"
           }
-        ]
+        ],
+        "alert_key": "agent_offline:${inputs.event.agent_id}:${inputs.workspace_id}"
       },
       "next": [
         {
           "step": "acked",
-          "condition": "state.notify.decision != \"timeout\""
+          "condition": "state.notify.decision != \"timeout\" && state.notify.decision != \"recovered\""
         },
         {
           "step": "unacked",
           "condition": "state.notify.decision == \"timeout\""
+        },
+        {
+          "step": "recovered",
+          "condition": "state.notify.decision == \"recovered\""
         }
       ]
     },
@@ -97,6 +103,14 @@
       "store": "unacked",
       "parameters": {
         "message": "agent-offline UNACKNOWLEDGED after 4h of waiting for ${inputs.event.hostname} (${inputs.event.agent_id})"
+      }
+    },
+    {
+      "name": "recovered",
+      "activity": "print",
+      "store": "recovered",
+      "parameters": {
+        "message": "agent-offline ended: ${inputs.event.hostname} (${inputs.event.agent_id}) is back online"
       }
     },
     {
