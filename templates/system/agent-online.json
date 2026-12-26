@@ -54,6 +54,17 @@
           "step": "skipped",
           "condition": "state.resolve.notify == false"
         }
+      ],
+      "retry": [
+        {
+          "error_equals": [
+            "activity_failed",
+            "timeout"
+          ],
+          "max_retries": 3,
+          "base_delay": 5000000000,
+          "backoff_rate": 2
+        }
       ]
     },
     {
@@ -85,7 +96,18 @@
         "template": "branded",
         "title": "Synapse agent online",
         "html": "${state.render.result}"
-      }
+      },
+      "retry": [
+        {
+          "error_equals": [
+            "activity_failed",
+            "timeout"
+          ],
+          "max_retries": 3,
+          "base_delay": 5000000000,
+          "backoff_rate": 2
+        }
+      ]
     },
     {
       "name": "skipped",
