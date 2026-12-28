@@ -1,6 +1,6 @@
 {
   "name": "renotify-email",
-  "description": "Sends a reminder email to ${variables.alert_email} for a suspended run still awaiting acknowledgement. Triggered by the renotify Kafka topic produced by the workflow_prod TimescaleDB job renotify_sweep (which owns the cadence + per-run throttle). Install per-tenant; set alert_email.",
+  "description": "Emails a reminder that a run of agent-offline-alert still waits for an answer. The recipient is the variable alert_email, or the workspace owner when it is not set. Starts on the event topic renotify, which carries the cadence: at most two reminders for each alert.",
   "trigger": {
     "type": "event",
     "topic": "renotify",
@@ -24,10 +24,10 @@
   "steps": [
     {
       "name": "send",
-      "activity": "resend.email",
+      "activity": "email.send",
       "store": "send",
       "parameters": {
-        "to": "${variables.alert_email}",
+        "to": "${variables.alert_email:-workspace-owner}",
         "subject": "Reminder: an alert is still unacknowledged",
         "template": "branded",
         "title": "Reminder: unacknowledged alert",
