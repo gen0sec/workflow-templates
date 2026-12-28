@@ -1,6 +1,6 @@
 {
   "name": "renotify-email",
-  "description": "Emails a reminder that a run of agent-offline-alert still waits for an answer. The recipient is the variable alert_email, or the workspace owner when it is not set. Starts on the event topic renotify, which carries the cadence: at most two reminders for each alert.",
+  "description": "Emails a reminder that a run of agent-offline-alert still waits for an answer. The recipient is the variable alert_email, or the workspace owner when it is not set. Starts on the event topic renotify, which is sent when the alert has waited two hours.",
   "trigger": {
     "type": "event",
     "topic": "renotify",
