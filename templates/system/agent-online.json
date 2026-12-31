@@ -1,0 +1,121 @@
+{
+  "name": "agent-online",
+  "description": "Tells the alert recipient that a Synapse agent is back online. Triggered by Kafka topic monitor.alert.agent_online. It waits five minutes so a flapping agent does not send a mail for every blip, then closes the alert with alert.resolve and sends the mail only when the offline alert had reached the recipient. The recipient is the alert_email variable, or the organization's owner when it is not set.",
+  "trigger": {
+    "type": "event",
+    "topic": "monitor.alert.agent_online",
+    "scope": "workspace"
+  },
+  "inputs": [
+    {
+      "name": "org_id",
+      "type": "string"
+    },
+    {
+      "name": "workspace_id",
+      "type": "string"
+    },
+    {
+      "name": "event",
+      "type": "object",
+      "default": {}
+    }
+  ],
+  "steps": [
+    {
+      "name": "settle",
+      "sleep": {
+        "duration": 300000000000
+      },
+      "next": [
+        {
+          "step": "resolve"
+        }
+      ]
+    },
+    {
+      "name": "resolve",
+      "activity": "alert.resolve",
+      "store": "resolve",
+      "parameters": {
+        "alert_key": "agent_offline:${inputs.event.agent_id}:${inputs.workspace_id}",
+        "episode": "${inputs.event.last_seen}",
+        "org_id": "${inputs.org_id}",
+        "workspace_id": "${inputs.workspace_id}",
+        "since": "${inputs.event.last_seen}",
+        "until": "${inputs.event.online_at}"
+      },
+      "next": [
+        {
+          "step": "render",
+          "condition": "state.resolve.notify == true"
+        },
+        {
+          "step": "skipped",
+          "condition": "state.resolve.notify == false"
+        }
+      ],
+      "retry": [
+        {
+          "error_equals": [
+            "activity_failed",
+            "timeout"
+          ],
+          "max_retries": 3,
+          "base_delay": 5000000000,
+          "backoff_rate": 2
+        }
+      ]
+    },
+    {
+      "name": "render",
+      "activity": "data.template",
+      "store": "render",
+      "parameters": {
+        "template": "<p>Synapse on <strong>{{.hostname}}</strong> (<code>{{.agent_id}}</code>) in workspace <code>{{.workspace_id}}</code> is back online. It was offline for {{.duration}}.</p>",
+        "data": {
+          "hostname": "${inputs.event.hostname}",
+          "agent_id": "${inputs.event.agent_id}",
+          "workspace_id": "${inputs.workspace_id}",
+          "duration": "${state.resolve.duration_text}"
+        }
+      },
+      "next": [
+        {
+          "step": "send"
+        }
+      ]
+    },
+    {
+      "name": "send",
+      "activity": "email.send",
+      "store": "send",
+      "parameters": {
+        "to": "${variables.alert_email:-workspace-owner}",
+        "subject": "Synapse agent online",
+        "template": "branded",
+        "title": "Synapse agent online",
+        "html": "${state.render.result}"
+      },
+      "retry": [
+        {
+          "error_equals": [
+            "activity_failed",
+            "timeout"
+          ],
+          "max_retries": 3,
+          "base_delay": 5000000000,
+          "backoff_rate": 2
+        }
+      ]
+    },
+    {
+      "name": "skipped",
+      "activity": "print",
+      "store": "skipped",
+      "parameters": {
+        "message": "agent-online: no mail for ${inputs.event.hostname} (${inputs.event.agent_id}), alert not open or never sent"
+      }
+    }
+  ]
+}
