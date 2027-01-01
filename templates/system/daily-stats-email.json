@@ -1,6 +1,6 @@
 {
   "name": "daily-stats-email",
-  "description": "Emails each workspace its daily summary of blocked traffic across all enforcement layers (waf, smart_firewall, access_rules, ids, …): totals + day-over-day, by-layer, by-action, top WAF rules (managed/custom), top countries/ASNs, unique IPs. Triggered by the daily_stats Kafka topic from the ax_prod pg_cron job daily_block_stats(). Renders with data.template, sends via email.send to ${variables.email_recipients}. Install per-tenant and set email_recipients.",
+  "description": "Emails each workspace its daily summary of blocked traffic across all enforcement layers (waf, smart_firewall, access_rules, ids, …): totals + day-over-day, by-layer, by-action, top WAF rules (managed/custom), top countries/ASNs, unique IPs. Triggered by the daily_stats Kafka topic from the ax_prod pg_cron job daily_block_stats(). Renders with data.template, sends via email.send to the email_recipients variable, or to the workspace owner when it is not set. Install per-tenant.",
   "trigger": {
     "type": "event",
     "topic": "daily_stats",
@@ -42,7 +42,7 @@
       "activity": "email.send",
       "store": "send",
       "parameters": {
-        "to": "${variables.email_recipients}",
+        "to": "${variables.email_recipients:-workspace-owner}",
         "subject": "Your daily security summary — ${inputs.event.date}",
         "template": "branded",
         "title": "Daily security summary — ${inputs.event.date}",
