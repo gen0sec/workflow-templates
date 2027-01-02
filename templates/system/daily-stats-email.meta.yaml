@@ -1,7 +1,7 @@
 name: "Daily security summary"
-description: "Emails each workspace a daily summary of blocked traffic — total blocks (with day-over-day trend), breakdown by action, top WAF rules, top source countries and ASNs, and unique attacker IPs. Triggered by the platform's daily_stats Kafka topic (produced by the ax_prod pg_cron job daily_block_stats() via pg_net + the Kafka bridge). Renders with data.template and sends via email.send. The recipients are the variable `email_recipients` (comma-separated), or the workspace owner when it is not set. Install per-tenant."
+description: "Emails a daily summary of yesterday's blocked traffic for one workspace. The mail names the workspace and shows the total against the day before, what was blocked and by which layer, the rules that blocked the most, and the top countries and networks. A day with only captcha challenges says so. It comes once a day, shortly after midnight UTC. The mail goes to the addresses in the variable email_recipients, or to the workspace owner when it is not set. It has a button to the block events page of the dashboard. Install it in each workspace that wants the summary."
 category: notify
-version: "1.1.0"
+version: "1.2.0"
 screenshot: null
 author:
   kind: gen0sec
@@ -11,4 +11,3 @@ tags:
   - email
   - report
   - waf
-  - kafka

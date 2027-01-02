@@ -1,6 +1,6 @@
 {
   "name": "daily-stats-email",
-  "description": "Emails each workspace its daily summary of blocked traffic across all enforcement layers (waf, smart_firewall, access_rules, ids, …): totals + day-over-day, by-layer, by-action, top WAF rules (managed/custom), top countries/ASNs, unique IPs. Triggered by the daily_stats Kafka topic from the ax_prod pg_cron job daily_block_stats(). Renders with data.template, sends via email.send to the email_recipients variable, or to the workspace owner when it is not set. Install per-tenant.",
+  "description": "Emails a daily summary of yesterday's blocked traffic for one workspace. The mail names the workspace and shows the total against the day before, what was blocked and by which layer, the rules that blocked the most, and the top countries and networks. A day with only captcha challenges says so. It comes once a day, shortly after midnight UTC. The mail goes to the addresses in the variable email_recipients, or to the workspace owner when it is not set. It has a button to the block events page of the dashboard. Install it in each workspace that wants the summary.",
   "trigger": {
     "type": "event",
     "topic": "daily_stats",
@@ -23,13 +23,52 @@
   ],
   "steps": [
     {
+      "name": "subject",
+      "activity": "data.template",
+      "store": "subject",
+      "parameters": {
+        "format": "text",
+        "data": {
+          "event": "${inputs.event}",
+          "workspace_id": "${inputs.workspace_id}"
+        },
+        "template": "Daily security summary for {{with .event.workspace_name}}{{.}}{{else}}workspace {{$.workspace_id}}{{end}}{{with .event.date}}, {{.}}{{end}}"
+      },
+      "next": [
+        {
+          "step": "link"
+        }
+      ]
+    },
+    {
+      "name": "link",
+      "activity": "data.template",
+      "store": "link",
+      "parameters": {
+        "format": "text",
+        "data": {
+          "base": "${system.dashboard_url}",
+          "workspace_id": "${inputs.workspace_id}"
+        },
+        "template": "{{with .base}}{{.}}/{{urlquery $.workspace_id}}/blockEvents{{end}}"
+      },
+      "next": [
+        {
+          "step": "render"
+        }
+      ]
+    },
+    {
       "name": "render",
       "activity": "data.template",
       "store": "render",
       "parameters": {
         "format": "html",
-        "data": "${inputs.event}",
-        "template": "<div style=\"font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a1d23;\">\n  <div style=\"margin:0 0 22px;\">\n    <div style=\"font-size:40px;font-weight:700;line-height:1;color:#1a1d23;\">{{printf \"%.0f\" .total}}</div>\n    <div style=\"font-size:14px;color:#5a6178;margin-top:6px;\">requests blocked yesterday &middot; previous day {{printf \"%.0f\" .total_prev}}</div>\n  </div>\n  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">By layer</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range $k, $v := .by_layer}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{$k}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" $v}}</td></tr>{{end}}\n  </table>\n  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">By action</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range $k, $v := .by_action}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{$k}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" $v}}</td></tr>{{end}}\n  </table>\n  <p style=\"font-size:14px;color:#5a6178;margin:18px 0;\">Unique source IPs: <strong style=\"color:#1a1d23;\">{{printf \"%.0f\" .unique_ips}}</strong></p>\n  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">Top rules</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range .top_rules}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{.name}} {{if eq .type \"managed\"}}<span style=\"display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;background:#e7f6ee;color:#16a34a;\">managed</span>{{else if eq .type \"custom\"}}<span style=\"display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;background:#f3e8fd;color:#9333ea;\">custom</span>{{end}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" .events}}</td></tr>{{end}}\n  </table>\n  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">Top countries</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range .top_countries}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{.country}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" .events}}</td></tr>{{end}}\n  </table>\n  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">Top networks (ASN)</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range .top_asns}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">AS{{printf \"%.0f\" .asn}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" .events}}</td></tr>{{end}}\n  </table>\n</div>\n"
+        "data": {
+          "event": "${inputs.event}",
+          "workspace_id": "${inputs.workspace_id}"
+        },
+        "template": "{{define \"layer\"}}{{if eq . \"waf\"}}WAF{{else if eq . \"smart_firewall\"}}Smart firewall{{else if eq . \"access_rules\"}}Access rules{{else}}{{.}}{{end}}{{end}}{{define \"action\"}}{{if eq . \"block\"}}Blocked{{else if eq . \"drop\"}}Dropped{{else if eq . \"captcha\"}}Challenged with a captcha{{else}}{{.}}{{end}}{{end}}{{define \"badge\"}}{{if eq . \"managed\"}}<span style=\"display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;background:#e7f6ee;color:#16a34a;\">managed</span>{{else if eq . \"custom\"}}<span style=\"display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;background:#f3e8fd;color:#9333ea;\">custom</span>{{else if eq . \"sf_managed\"}}<span style=\"display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;background:#e6f0ff;color:#006fff;\">smart firewall</span>{{else if eq . \"sf_custom\"}}<span style=\"display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;background:#fff3e0;color:#c2410c;\">smart firewall custom</span>{{end}}{{end}}{{$total := 0.0}}{{with .event.total}}{{$total = .}}{{end}}{{$prev := 0.0}}{{with .event.total_prev}}{{$prev = .}}{{end}}{{$captcha := 0.0}}{{with .event.by_action}}{{with .captcha}}{{$captcha = .}}{{end}}{{end}}<div style=\"font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a1d23;\">\n  <div style=\"margin:0 0 22px;\">\n{{if $total}}    <div style=\"font-size:40px;font-weight:700;line-height:1;color:#1a1d23;\">{{printf \"%.0f\" $total}}</div>\n    <div style=\"font-size:14px;color:#5a6178;margin-top:6px;\">requests and packets blocked on {{.event.date}} (UTC). The day before: {{printf \"%.0f\" $prev}}.</div>\n{{else}}    <div style=\"font-size:16px;font-weight:600;line-height:1.4;color:#1a1d23;\">Nothing was blocked on {{.event.date}} (UTC).{{if $captcha}} {{printf \"%.0f\" $captcha}} requests were challenged with a captcha.{{end}} The day before: {{printf \"%.0f\" $prev}}.</div>\n{{end}}  </div>\n{{with .event.by_layer}}  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">Blocked by</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range $k, $v := .}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{template \"layer\" $k}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" $v}}</td></tr>{{end}}\n  </table>\n{{end}}{{with .event.by_action}}  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">What we did</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range $k, $v := .}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{template \"action\" $k}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" $v}}</td></tr>{{end}}\n  </table>\n{{end}}{{with .event.unique_ips}}  <p style=\"font-size:14px;color:#5a6178;margin:18px 0;\">Unique source IPs: <strong style=\"color:#1a1d23;\">{{printf \"%.0f\" .}}</strong></p>\n{{end}}{{with .event.top_rules}}  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">Rules that blocked the most</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range .}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{.name}} {{template \"badge\" .type}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" .events}}</td></tr>{{end}}\n  </table>\n{{end}}{{with .event.top_countries}}  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">Top countries</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range .}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">{{.country}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" .events}}</td></tr>{{end}}\n  </table>\n{{end}}{{with .event.top_asns}}  <h3 style=\"font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#006fff;margin:22px 0 8px;\">Top networks</h3>\n  <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">{{range .}}\n    <tr><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;color:#1a1d23;\">AS{{printf \"%.0f\" .asn}}</td><td style=\"padding:6px 0;border-bottom:1px solid #e8eaef;text-align:right;font-weight:600;\">{{printf \"%.0f\" .events}}</td></tr>{{end}}\n  </table>\n{{end}}</div>\n"
       },
       "next": [
         {
@@ -43,10 +82,12 @@
       "store": "send",
       "parameters": {
         "to": "${variables.email_recipients:-workspace-owner}",
-        "subject": "Your daily security summary — ${inputs.event.date}",
+        "subject": "${state.subject.result}",
         "template": "branded",
-        "title": "Daily security summary — ${inputs.event.date}",
-        "html": "${state.render.result}"
+        "title": "${state.subject.result}",
+        "html": "${state.render.result}",
+        "cta_label": "Open block events",
+        "cta_url": "${state.link.result}"
       }
     }
   ]

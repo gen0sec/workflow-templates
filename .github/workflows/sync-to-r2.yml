@@ -8,6 +8,7 @@ on:
       - "scripts/**"
       - "go.mod"
       - "go.sum"
+      - "*_test.go"
       - ".github/workflows/sync-to-r2.yml"
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - "scripts/**"
       - "go.mod"
       - "go.sum"
+      - "*_test.go"
   workflow_dispatch:
 
 # Single concurrency group on the main publish so two pushes don't
@@ -45,6 +47,9 @@ jobs:
         run: |
           v=$(git rev-list --count HEAD)
           echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Test templates
+        run: go test ./...
 
       - name: Validate templates + build manifest
         env:
