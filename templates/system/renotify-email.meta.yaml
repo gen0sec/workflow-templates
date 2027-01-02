@@ -1,7 +1,7 @@
 name: "Alert reminder email"
-description: "Emails a reminder that an agent-offline alert still waits for an answer. Sent when the alert has waited two hours. The recipient is the variable `alert_email`, or the workspace owner when it is not set. Works together with the template agent-offline-alert, installed under that name."
+description: "Emails a reminder that an offline alert is still waiting for an answer. The mail names the workspace and, when known, the server and when it was last seen, and has a button to the waiting alert. It comes about 2 hours after the alert, if nobody has acknowledged it by then. The mail goes to the address in the variable alert_email, or to the workspace owner when it is not set. It belongs with agent-offline-alert."
 category: notify
-version: "1.1.0"
+version: "1.2.0"
 screenshot: null
 author:
   kind: gen0sec
@@ -10,4 +10,3 @@ tags:
   - alert
   - email
   - reminder
-  - kafka
