@@ -1,6 +1,6 @@
 {
   "name": "agent-offline-alert",
-  "description": "Records a monitoring.alert_state row (via alert.dedupe) and emails the alert_email variable's address, or the organization's owner when it is not set, when a Synapse agent goes offline. Triggered by Kafka topic monitor.alert.agent_offline emitted by the platform-DB trigger notify_agent_offline. The approval.gate suspend lasts up to 4 hours; the renotify-sweeper handles reminders while the run is suspended. Duplicate events within the dedupe renotify window (30 min) are suppressed so a second notify chain never starts.",
+  "description": "Emails an alert when a Synapse agent stops reporting. The mail names the workspace and the server, says when the agent was last seen, and lists what to check. It has a button to the agents page of the dashboard and an Acknowledge button. The alert waits up to 4 hours for an answer, and a reminder mail follows after 2 hours if nobody has acknowledged it (see renotify-email). A repeat of the same alert within 30 minutes sends nothing. The mail goes to the address in the variable alert_email, or to the workspace owner when it is not set.",
   "trigger": {
     "type": "event",
     "topic": "monitor.alert.agent_offline",
@@ -42,12 +42,48 @@
       },
       "next": [
         {
-          "step": "notify",
+          "step": "title",
           "condition": "state.dedupe.should_publish == true"
         },
         {
           "step": "suppressed",
           "condition": "state.dedupe.should_publish == false"
+        }
+      ]
+    },
+    {
+      "name": "title",
+      "activity": "data.template",
+      "store": "title",
+      "parameters": {
+        "format": "text",
+        "data": {
+          "event": "${inputs.event}",
+          "workspace_id": "${inputs.workspace_id}"
+        },
+        "template": "{{$ws := printf \"workspace %s\" $.workspace_id}}{{with .event.workspace_name}}{{$ws = .}}{{end}}{{with .event.hostname}}{{.}}{{else}}A Synapse agent{{end}} is offline ({{$ws}})"
+      },
+      "next": [
+        {
+          "step": "body"
+        }
+      ]
+    },
+    {
+      "name": "body",
+      "activity": "data.template",
+      "store": "body",
+      "parameters": {
+        "format": "text",
+        "data": {
+          "event": "${inputs.event}",
+          "workspace_id": "${inputs.workspace_id}"
+        },
+        "template": "{{$ws := printf \"workspace %s\" $.workspace_id}}{{with .event.workspace_name}}{{$ws = .}}{{end}}{{with .event.hostname}}The Synapse agent on *{{html .}}* in *{{html $ws}}*{{else}}A Synapse agent in *{{html $ws}}*{{end}} has stopped reporting.{{with utc .event.last_seen}} We last heard from it on {{.}}.{{end}}\n\n*What to do*\n1. Check that the server is running and has a network connection.\n2. On the server, run `systemctl status synapse` to see if Synapse is running.\n\nIf you expected this, for example during maintenance, click *Acknowledge*. That stops the reminders.\n\nAgent ID: `{{.event.agent_id}}`"
+      },
+      "next": [
+        {
+          "step": "notify"
         }
       ]
     },
@@ -61,8 +97,10 @@
           {
             "kind": "email",
             "to": "${variables.alert_email:-workspace-owner}",
-            "body_mrkdwn": "Synapse on *${inputs.event.hostname}* (`${inputs.event.agent_id}`) in workspace `${inputs.workspace_id}` stopped reporting at *${inputs.event.last_seen}*.\n\nIf this is unexpected, check the host's network connectivity and the Synapse service status. `systemctl status synapse` is the fastest first probe.",
-            "title": "Synapse agent offline"
+            "body_mrkdwn": "${state.body.result}",
+            "title": "${state.title.result}",
+            "cta_label": "Open agents",
+            "cta_url": "${system.dashboard_url}/${inputs.workspace_id}/agents"
           }
         ],
         "choices": [
