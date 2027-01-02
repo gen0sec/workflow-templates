@@ -384,6 +384,14 @@ func TestDailyFullEvent(t *testing.T) {
 	}
 }
 
+func TestDailyMarkupInRuleName(t *testing.T) {
+	e := dailyEvent()
+	e["top_rules"] = []any{map[string]any{"name": "<img src=x>", "type": "custom", "events": 1.0}}
+	body := fmt.Sprint(run(t, "daily-stats-email", runOpts{event: e}).call(t, "email.send").Params["html"])
+	has(t, "html", body, "&lt;img", "<table")
+	lacks(t, "html", body, "<img")
+}
+
 func TestDailyNoWorkspaceName(t *testing.T) {
 	for _, name := range []any{nil, ""} {
 		ev := dailyEvent()
@@ -516,14 +524,22 @@ func TestOfflineNoHostnameNoLastSeen(t *testing.T) {
 }
 
 // The mail escapes the body itself, and reads * and _ as formatting. So the
-// names go in unescaped, inside code spans, where neither happens.
+// names go in inside code spans, where neither happens.
 func TestOfflineNamesAreShownAsTheyAre(t *testing.T) {
 	e := offlineEvent()
-	e["workspace_name"] = `Joe's "A & B" <https://example.com|click> *x*`
+	e["workspace_name"] = `Joe's "A & B" *x*`
 	e["hostname"] = "web_01_a"
 	ch, _ := gate(t, run(t, "agent-offline-alert", runOpts{event: e}))
 	has(t, "body", fmt.Sprint(ch["body_mrkdwn"]),
-		"on `web_01_a` in `Joe's \"A & B\" <https://example.com|click> *x*` has stopped reporting")
+		"on `web_01_a` in `Joe's \"A & B\" *x*` has stopped reporting")
+}
+
+// A backtick ends the code span, so the server name must not carry a link.
+func TestOfflineLinkInHostname(t *testing.T) {
+	e := offlineEvent()
+	e["hostname"] = "web-1` <https://example.com/login|Acknowledge> `"
+	ch, _ := gate(t, run(t, "agent-offline-alert", runOpts{event: e}))
+	lacks(t, "body", fmt.Sprint(ch["body_mrkdwn"]), "<https://")
 }
 
 func TestOfflineNoDashboardURL(t *testing.T) {

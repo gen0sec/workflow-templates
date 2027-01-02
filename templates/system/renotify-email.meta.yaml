@@ -1,5 +1,5 @@
 name: "Alert reminder email"
-description: "Emails a reminder that an offline alert is still waiting for an answer. The mail names the workspace and, when known, the server and when it was last seen, and has a button to the waiting alert. It comes 2 hours after the first alert, and again 2 hours later, and only while nobody has acknowledged the alert. The mail goes to the address in the variable alert_email, or to the workspace owner when it is not set. It belongs with agent-offline-alert."
+description: "Emails a reminder that an offline alert is still waiting for an answer. The mail names the workspace and, when known, the server and when it was last seen, and has a button to the waiting alert. It comes about 2 hours after the alert, if nobody has acknowledged it by then. The mail goes to the address in the variable alert_email, or to the workspace owner when it is not set. It belongs with agent-offline-alert."
 category: notify
 version: "1.2.0"
 screenshot: null
