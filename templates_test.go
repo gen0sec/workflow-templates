@@ -468,7 +468,7 @@ func TestOfflineFullEvent(t *testing.T) {
 	body := fmt.Sprint(ch["body_mrkdwn"])
 	clean(t, "body", body)
 	has(t, "body", body,
-		"The Synapse agent on *web-1* in *Acme Production* has stopped reporting. We last heard from it on Sat 2 Jan 2027, 10:15 UTC.",
+		"The Synapse agent on `web-1` in `Acme Production` has stopped reporting. We last heard from it on Sat 2 Jan 2027, 10:15 UTC.",
 		"*What to do*",
 		"1. Check that the server is running and has a network connection.",
 		"2. On the server, run `systemctl status synapse` to see if Synapse is running.",
@@ -497,7 +497,7 @@ func TestOfflineNoWorkspaceName(t *testing.T) {
 	if ch["title"] != "web-1 is offline (workspace "+wsID+")" {
 		t.Errorf("title %q", ch["title"])
 	}
-	has(t, "body", fmt.Sprint(ch["body_mrkdwn"]), "on *web-1* in *workspace "+wsID+"* has stopped reporting")
+	has(t, "body", fmt.Sprint(ch["body_mrkdwn"]), "on `web-1` in `workspace "+wsID+"` has stopped reporting")
 }
 
 func TestOfflineNoHostnameNoLastSeen(t *testing.T) {
@@ -511,18 +511,19 @@ func TestOfflineNoHostnameNoLastSeen(t *testing.T) {
 	}
 	body := fmt.Sprint(ch["body_mrkdwn"])
 	clean(t, "body", body)
-	has(t, "body", body, "A Synapse agent in *Acme Production* has stopped reporting.", "Agent ID: `"+agentID+"`")
-	lacks(t, "body", body, "We last heard", "*web-1*")
+	has(t, "body", body, "A Synapse agent in `Acme Production` has stopped reporting.", "Agent ID: `"+agentID+"`")
+	lacks(t, "body", body, "We last heard", "`web-1`")
 }
 
-func TestOfflineMarkupInName(t *testing.T) {
-	ev := offlineEvent()
-	ev["workspace_name"] = `<https://evil.example.com|Click here> & co`
-	ev["hostname"] = `<https://evil.example.com|host>`
-	r := run(t, "agent-offline-alert", runOpts{event: ev, dashboard: dashURL})
-	ch, _ := gate(t, r)
-	body := fmt.Sprint(ch["body_mrkdwn"])
-	lacks(t, "body", body, "<https://", "<http")
+// The mail escapes the body itself, and reads * and _ as formatting. So the
+// names go in unescaped, inside code spans, where neither happens.
+func TestOfflineNamesAreShownAsTheyAre(t *testing.T) {
+	e := offlineEvent()
+	e["workspace_name"] = `Joe's "A & B" <https://example.com|click> *x*`
+	e["hostname"] = "web_01_a"
+	ch, _ := gate(t, run(t, "agent-offline-alert", runOpts{event: e}))
+	has(t, "body", fmt.Sprint(ch["body_mrkdwn"]),
+		"on `web_01_a` in `Joe's \"A & B\" <https://example.com|click> *x*` has stopped reporting")
 }
 
 func TestOfflineNoDashboardURL(t *testing.T) {

@@ -79,7 +79,7 @@
           "event": "${inputs.event}",
           "workspace_id": "${inputs.workspace_id}"
         },
-        "template": "{{$ws := printf \"workspace %s\" $.workspace_id}}{{with .event.workspace_name}}{{$ws = .}}{{end}}{{with .event.hostname}}The Synapse agent on *{{html .}}* in *{{html $ws}}*{{else}}A Synapse agent in *{{html $ws}}*{{end}} has stopped reporting.{{with utc .event.last_seen}} We last heard from it on {{.}}.{{end}}\n\n*What to do*\n1. Check that the server is running and has a network connection.\n2. On the server, run `systemctl status synapse` to see if Synapse is running.\n\nIf you expected this, for example during maintenance, click *Acknowledge*. That stops the reminders.\n\nAgent ID: `{{.event.agent_id}}`"
+        "template": "{{$ws := printf \"workspace %s\" $.workspace_id}}{{with .event.workspace_name}}{{$ws = .}}{{end}}{{with .event.hostname}}The Synapse agent on `{{.}}` in `{{$ws}}`{{else}}A Synapse agent in `{{$ws}}`{{end}} has stopped reporting.{{with utc .event.last_seen}} We last heard from it on {{.}}.{{end}}\n\n*What to do*\n1. Check that the server is running and has a network connection.\n2. On the server, run `systemctl status synapse` to see if Synapse is running.\n\nIf you expected this, for example during maintenance, click *Acknowledge*. That stops the reminders.\n\nAgent ID: `{{.event.agent_id}}`"
       },
       "next": [
         {
